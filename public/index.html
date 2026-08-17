@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Payment File Generator | Vutto</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <span class="brand-name">Vutto</span>
+        <span class="brand-sep">|</span>
+        <span class="brand-title">Payment File Generator</span>
+      </div>
+      <span class="version-tag">Internal Tool</span>
+    </div>
+  </header>
+
+  <main class="container">
+
+    <!-- Step 1: Upload -->
+    <section class="card" id="section-upload">
+      <div class="step-label">Step 1 — Document</div>
+      <h2 class="section-title">Upload cheque or bank statement</h2>
+
+      <div class="doc-type-row">
+        <label class="doc-type-btn active" id="btn-cheque">
+          <input type="radio" name="docType" value="cheque" checked hidden />
+          <span class="icon">🏦</span> Cancelled Cheque
+        </label>
+        <label class="doc-type-btn" id="btn-statement">
+          <input type="radio" name="docType" value="statement" hidden />
+          <span class="icon">📄</span> Bank Statement
+        </label>
+      </div>
+
+      <div class="dropzone" id="dropzone">
+        <div class="dropzone-inner" id="dropzone-inner">
+          <div class="upload-icon">↑</div>
+          <p class="upload-text">Drop file here or <span class="upload-link">click to upload</span></p>
+          <p class="upload-hint">JPG, PNG, PDF up to 20 MB</p>
+        </div>
+        <img id="preview-img" class="preview-img hidden" alt="Document preview" />
+        <div id="preview-pdf" class="preview-pdf hidden">
+          <div class="pdf-icon">PDF</div>
+          <span id="preview-filename"></span>
+        </div>
+        <input type="file" id="file-input" accept=".jpg,.jpeg,.png,.pdf" hidden />
+      </div>
+      <button class="btn-ghost" id="btn-clear-file" style="display:none;">Remove file</button>
+    </section>
+
+    <!-- Step 2: Deal Details -->
+    <section class="card" id="section-deal">
+      <div class="step-label">Step 2 — Deal Details</div>
+      <h2 class="section-title">Fill in the deal information</h2>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label>Proc ID</label>
+          <input type="text" id="proc-id" placeholder="e.g. 7345" />
+        </div>
+        <div class="form-group">
+          <label>Reg Number</label>
+          <input type="text" id="reg-number" placeholder="e.g. DL11L1449" />
+        </div>
+      </div>
+
+      <div class="payments-section">
+        <div class="payments-header">
+          <span class="payments-label">Payment rows</span>
+          <button class="btn-add-row" id="btn-add-row">+ Add row</button>
+        </div>
+        <div id="payment-rows">
+          <!-- rows injected by JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- Extract Button -->
+    <div class="extract-bar">
+      <button class="btn-primary" id="btn-extract" disabled>Extract &amp; Verify</button>
+      <span class="extract-hint" id="extract-hint">Upload a file and fill Proc ID + Reg number to continue</span>
+    </div>
+
+    <!-- Results -->
+    <section class="card hidden" id="section-results">
+      <div class="step-label">Step 3 — QC Results</div>
+      <h2 class="section-title">Extracted account details</h2>
+
+      <div class="agents-row">
+        <div class="agent-card" id="agent1-card">
+          <div class="agent-label">Agent 1 — Extractor</div>
+          <div class="agent-status" id="agent1-status">Extracting...</div>
+          <div class="agent-fields" id="agent1-fields"></div>
+        </div>
+        <div class="agent-divider">→</div>
+        <div class="agent-card" id="agent2-card">
+          <div class="agent-label">Agent 2 — Verifier</div>
+          <div class="agent-status" id="agent2-status">Waiting...</div>
+          <div class="agent-fields" id="agent2-fields"></div>
+        </div>
+      </div>
+
+      <div class="qc-banner" id="qc-banner"></div>
+
+      <div class="final-fields">
+        <h3 class="final-title">Final extracted values (edit if needed)</h3>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Beneficiary Name</label>
+            <input type="text" id="final-bene-name" placeholder="Account holder name" />
+          </div>
+          <div class="form-group">
+            <label>Account Number</label>
+            <input type="text" id="final-account-number" placeholder="Digits only" />
+          </div>
+          <div class="form-group">
+            <label>IFSC Code</label>
+            <input type="text" id="final-ifsc" placeholder="e.g. KKBK0001234" />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Download -->
+    <div class="download-bar hidden" id="download-bar">
+      <button class="btn-download" id="btn-download" disabled>
+        Download CSV
+      </button>
+      <label class="override-label hidden" id="override-label">
+        <input type="checkbox" id="override-check" />
+        I've reviewed the discrepancy and confirm the values above are correct
+      </label>
+    </div>
+
+  </main>
+
+  <!-- Loading overlay -->
+  <div class="overlay hidden" id="overlay">
+    <div class="spinner-box">
+      <div class="spinner"></div>
+      <p id="overlay-text">Running Agent 1...</p>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

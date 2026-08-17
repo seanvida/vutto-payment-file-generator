@@ -1,0 +1,17 @@
+{
+  "name": "vutto-payment-file-generator",
+  "version": "1.0.0",
+  "description": "Cheque / bank statement OCR to payment CSV. Dual-agent QC.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.39.0",
+    "dotenv": "^17.4.2"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
