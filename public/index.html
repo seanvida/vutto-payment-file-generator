@@ -10,6 +10,22 @@
 </head>
 <body>
 
+  <!-- Passcode gate -->
+  <div class="passcode-overlay" id="passcode-overlay">
+    <div class="passcode-box">
+      <div class="brand" style="justify-content:center;margin-bottom:20px;">
+        <span class="brand-dot"></span>
+        <span class="brand-name">Vutto</span>
+        <span class="brand-sep">|</span>
+        <span class="brand-title">Payment File Generator</span>
+      </div>
+      <p class="passcode-hint">Enter team passcode to continue</p>
+      <input type="password" id="passcode-input" placeholder="Passcode" autocomplete="off" />
+      <button class="btn-primary" id="passcode-submit" style="width:100%;margin-top:12px;">Enter</button>
+      <p class="passcode-error hidden" id="passcode-error">Wrong passcode. Try again.</p>
+    </div>
+  </div>
+
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">

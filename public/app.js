@@ -3,6 +3,36 @@
 let uploadedFile = null;
 let extractionResult = null;
 let rowCount = 0;
+let sessionPasscode = sessionStorage.getItem('vutto_passcode') || '';
+
+// ---- Passcode gate ----
+const passcodeOverlay = document.getElementById('passcode-overlay');
+const passcodeInput = document.getElementById('passcode-input');
+const passcodeSubmit = document.getElementById('passcode-submit');
+const passcodeError = document.getElementById('passcode-error');
+
+if (sessionPasscode) passcodeOverlay.classList.add('hidden');
+
+async function submitPasscode() {
+  const code = passcodeInput.value.trim();
+  if (!code) return;
+  const res = await fetch('/api/extract', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-passcode': code },
+    body: JSON.stringify({ _ping: true, base64: '', mimeType: 'image/jpeg', docType: 'cheque' }),
+  });
+  if (res.status === 401) {
+    passcodeError.classList.remove('hidden');
+    passcodeInput.value = '';
+    passcodeInput.focus();
+  } else {
+    sessionPasscode = code;
+    sessionStorage.setItem('vutto_passcode', code);
+    passcodeOverlay.classList.add('hidden');
+  }
+}
+passcodeSubmit.addEventListener('click', submitPasscode);
+passcodeInput.addEventListener('keydown', e => { if (e.key === 'Enter') submitPasscode(); });
 
 // ---- DOM refs ----
 const dropzone = document.getElementById('dropzone');
@@ -184,7 +214,7 @@ async function runExtraction() {
 
     const res = await fetch('/api/extract', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'x-passcode': sessionPasscode },
       body: JSON.stringify({ base64, mimeType, docType }),
     });
 

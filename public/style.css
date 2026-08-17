@@ -432,6 +432,31 @@ body {
 @keyframes spin { to { transform: rotate(360deg); } }
 #overlay-text { font-size: 15px; font-weight: 600; color: var(--text); }
 
+/* Passcode gate */
+.passcode-overlay {
+  position: fixed; inset: 0;
+  background: var(--bg);
+  display: flex; align-items: center; justify-content: center;
+  z-index: 9999;
+}
+.passcode-box {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 36px 32px;
+  width: 100%; max-width: 380px;
+  display: flex; flex-direction: column; gap: 12px;
+}
+.passcode-hint { font-size: 14px; color: var(--text-2); text-align: center; }
+.passcode-box input {
+  width: 100%; padding: 11px 14px;
+  border: 1.5px solid var(--border); border-radius: 8px;
+  font-family: inherit; font-size: 15px; outline: none;
+  letter-spacing: 0.1em;
+}
+.passcode-box input:focus { border-color: var(--border-focus); }
+.passcode-error { font-size: 13px; color: var(--red); text-align: center; }
+
 .hidden { display: none !important; }
 
 @media (max-width: 600px) {

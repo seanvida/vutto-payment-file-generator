@@ -109,6 +109,12 @@ module.exports = async function handler(req, res) {
     return res.end(JSON.stringify({ error: 'POST only' }));
   }
 
+  const passcode = process.env.APP_PASSCODE;
+  if (passcode && req.headers['x-passcode'] !== passcode) {
+    res.statusCode = 401;
+    return res.end(JSON.stringify({ error: 'Invalid passcode' }));
+  }
+
   let body;
   try {
     const raw = await readBody(req);
