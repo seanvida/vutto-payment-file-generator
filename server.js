@@ -9,6 +9,8 @@ const path = require('path');
 
 const routes = {
   '/api/extract': require('./api/extract'),
+  '/api/logs': require('./api/logs'),
+  '/api/log-submission': require('./api/log-submission'),
 };
 
 const MIME = {

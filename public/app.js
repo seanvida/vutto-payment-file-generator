@@ -49,11 +49,15 @@ const overlayText = document.getElementById('overlay-text');
 const sectionResults = document.getElementById('section-results');
 const downloadBar = document.getElementById('download-bar');
 const btnDownload = document.getElementById('btn-download');
-const overrideLabel = document.getElementById('override-label');
-const overrideCheck = document.getElementById('override-check');
+const manualNotice = document.getElementById('manual-notice');
 const procIdInput = document.getElementById('proc-id');
 const regNumberInput = document.getElementById('reg-number');
 const paymentRowsContainer = document.getElementById('payment-rows');
+
+// Final field inputs — used to enable download on manual entry
+const finalBeneName = document.getElementById('final-bene-name');
+const finalAccountNumber = document.getElementById('final-account-number');
+const finalIfsc = document.getElementById('final-ifsc');
 
 // ---- Doc type toggle ----
 document.querySelectorAll('input[name="docType"]').forEach(radio => {
@@ -195,6 +199,23 @@ function updateExtractBtn() {
   btnExtract.disabled = !(hasFile && hasProcId && hasRegNum && hasRows);
 }
 
+// ---- Manual entry — enable download when all fields filled ----
+function checkManualFieldsComplete() {
+  if (!extractionResult) return;
+  const { status } = extractionResult;
+  if (status === 'conflict' || status === 'call_error') {
+    const allFilled = finalBeneName.value.trim() &&
+      finalAccountNumber.value.trim() &&
+      finalIfsc.value.trim();
+    btnDownload.disabled = !allFilled;
+    btnDownload.classList.toggle('ready', !!allFilled);
+  }
+}
+
+[finalBeneName, finalAccountNumber, finalIfsc].forEach(input => {
+  input.addEventListener('input', checkManualFieldsComplete);
+});
+
 // ---- Extract ----
 btnExtract.addEventListener('click', runExtraction);
 
@@ -215,17 +236,19 @@ async function runExtraction() {
     const res = await fetch('/api/extract', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-passcode': sessionPasscode },
-      body: JSON.stringify({ base64, mimeType, docType }),
+      body: JSON.stringify({
+        base64,
+        mimeType,
+        docType,
+        proc_id: procIdInput.value.trim(),
+        reg_number: regNumberInput.value.trim(),
+      }),
     });
 
-    if (!res.ok) {
-      const err = await res.json();
-      throw new Error(err.error || 'Server error');
-    }
-
     const data = await res.json();
-    extractionResult = data;
+    if (res.ok === false && !data.status) throw new Error(data.error || 'Server error');
 
+    extractionResult = data;
     overlayText.textContent = 'Done. Showing results...';
     setTimeout(() => {
       overlay.classList.add('hidden');
@@ -261,9 +284,12 @@ function resetAgentCards() {
   document.getElementById('agent2-fields').innerHTML = '';
   document.getElementById('qc-banner').innerHTML = '';
   document.getElementById('qc-banner').className = 'qc-banner';
+  document.getElementById('digit-warning-banner').classList.add('hidden');
+  document.getElementById('digit-warning-banner').textContent = '';
 }
 
 function renderAgentFields(el, data) {
+  if (!data) { el.innerHTML = '<span style="color:var(--text-3);font-size:12px;">No data</span>'; return; }
   el.innerHTML = `
     <div><span class="field-name">Name </span><span class="field-val">${data.bene_name ?? '—'}</span></div>
     <div><span class="field-name">Account </span><span class="field-val">${data.account_number ?? '—'}</span></div>
@@ -274,66 +300,119 @@ function renderAgentFields(el, data) {
 function showResults(data) {
   sectionResults.classList.remove('hidden');
   downloadBar.classList.remove('hidden');
+  manualNotice.classList.add('hidden');
 
   const a1Status = document.getElementById('agent1-status');
   const a1Fields = document.getElementById('agent1-fields');
   const a2Status = document.getElementById('agent2-status');
   const a2Fields = document.getElementById('agent2-fields');
   const qcBanner = document.getElementById('qc-banner');
+  const digitBanner = document.getElementById('digit-warning-banner');
 
-  a1Status.textContent = 'Extraction complete';
-  a1Status.classList.add('ok');
-  renderAgentFields(a1Fields, data.agent1);
+  // Reset download state
+  btnDownload.disabled = true;
+  btnDownload.classList.remove('ready');
 
   if (data.status === 'verified') {
+    a1Status.textContent = 'Extraction complete';
+    a1Status.classList.add('ok');
+    renderAgentFields(a1Fields, data.agent1);
+
     a2Status.textContent = 'Verified — all fields match';
     a2Status.classList.add('ok');
-    renderAgentFields(a2Fields, data.agent2.corrected);
+    renderAgentFields(a2Fields, data.agent2?.corrected);
+
     qcBanner.textContent = 'Both agents agree. Data verified. Download is ready.';
     qcBanner.classList.add('verified');
+
+    finalBeneName.value = data.final.bene_name ?? '';
+    finalAccountNumber.value = data.final.account_number ?? '';
+    finalIfsc.value = data.final.ifsc ?? '';
+
     btnDownload.disabled = false;
     btnDownload.classList.add('ready');
-    overrideLabel.classList.add('hidden');
-  } else {
-    a2Status.textContent = 'Discrepancy found';
-    a2Status.classList.add('err');
-    renderAgentFields(a2Fields, data.agent2.corrected);
-    qcBanner.innerHTML = `Agents disagree. Agent 2 reason: <strong>${data.agent2.reason}</strong>. Review the values below and check the override box to enable download.`;
-    qcBanner.classList.add('discrepancy');
-    btnDownload.disabled = true;
-    btnDownload.classList.remove('ready');
-    overrideLabel.classList.remove('hidden');
-  }
 
-  document.getElementById('final-bene-name').value = data.final.bene_name ?? '';
-  document.getElementById('final-account-number').value = data.final.account_number ?? '';
-  document.getElementById('final-ifsc').value = data.final.ifsc ?? '';
+    if (data.digit_warning) {
+      digitBanner.textContent = 'Warning: ' + data.digit_warning;
+      digitBanner.classList.remove('hidden');
+    }
+
+  } else if (data.status === 'conflict') {
+    a1Status.textContent = 'Extraction complete';
+    a1Status.classList.add('ok');
+    renderAgentFields(a1Fields, data.agent1);
+
+    a2Status.textContent = 'Conflict detected';
+    a2Status.classList.add('conflict-err');
+    renderAgentFields(a2Fields, data.agent2?.corrected);
+
+    qcBanner.innerHTML = `<strong>CONFLICT DETECTED</strong> — The two AI agents gave different results and do not agree.<br><span class="conflict-reason">Reason: ${data.conflict_reason || 'Discrepancy in extracted values'}</span>`;
+    qcBanner.classList.add('conflict');
+
+    // Clear final fields — user must enter manually
+    finalBeneName.value = '';
+    finalAccountNumber.value = '';
+    finalIfsc.value = '';
+
+    manualNotice.textContent = 'Both agents disagreed. Look at the document and enter the correct values manually above. Download enables when all three fields are filled.';
+    manualNotice.classList.remove('hidden');
+
+    if (data.digit_warning) {
+      digitBanner.textContent = 'Warning: ' + data.digit_warning;
+      digitBanner.classList.remove('hidden');
+    }
+
+  } else if (data.status === 'call_error') {
+    a1Status.textContent = data.agent1 ? 'Partial extraction' : 'Failed';
+    a1Status.classList.add('conflict-err');
+    renderAgentFields(a1Fields, data.agent1);
+
+    a2Status.textContent = 'Could not run';
+    a2Status.classList.add('conflict-err');
+    a2Fields.innerHTML = '<span style="color:var(--text-3);font-size:12px;">—</span>';
+
+    qcBanner.innerHTML = `<strong>CALL ERROR</strong> — The AI could not process this document.<br><span class="conflict-reason">Detail: ${data.error_detail || 'Unknown error'}</span>`;
+    qcBanner.classList.add('call-error');
+
+    // Clear final fields — user must enter manually
+    finalBeneName.value = '';
+    finalAccountNumber.value = '';
+    finalIfsc.value = '';
+
+    manualNotice.textContent = 'The AI failed to extract data from this document. Enter the values manually by looking at the document. Download enables when all three fields are filled.';
+    manualNotice.classList.remove('hidden');
+  }
 
   document.getElementById('section-results').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
-overrideCheck.addEventListener('change', () => {
-  if (overrideCheck.checked) {
-    btnDownload.disabled = false;
-    btnDownload.classList.add('ready');
-  } else {
-    btnDownload.disabled = true;
-    btnDownload.classList.remove('ready');
-  }
-});
-
 // ---- Download CSV ----
 btnDownload.addEventListener('click', downloadCSV);
 
-function downloadCSV() {
+async function downloadCSV() {
   const procId = procIdInput.value.trim();
   const regNum = regNumberInput.value.trim();
-  const beneName = document.getElementById('final-bene-name').value.trim();
-  const accountNum = document.getElementById('final-account-number').value.trim();
-  const ifsc = document.getElementById('final-ifsc').value.trim();
+  const beneName = finalBeneName.value.trim();
+  const accountNum = finalAccountNumber.value.trim();
+  const ifsc = finalIfsc.value.trim();
 
   const rows = paymentRowsContainer.querySelectorAll('.payment-row');
   if (!rows.length) { alert('No payment rows found.'); return; }
+
+  // Log the submission
+  if (extractionResult?.log_id) {
+    fetch('/api/log-submission', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-passcode': sessionPasscode },
+      body: JSON.stringify({
+        log_id: extractionResult.log_id,
+        proc_id: procId,
+        reg_number: regNum,
+        original_status: extractionResult.status,
+        submitted_values: { bene_name: beneName, account_number: accountNum, ifsc },
+      }),
+    }).catch(() => {}); // fire and forget — don't block CSV download
+  }
 
   const headers = ['Proc ID', 'Reg number', 'Narration', 'Payment type', 'Bene Name', 'Amount', 'Account number', 'IFSC'];
   const csvRows = [headers.join(',')];
